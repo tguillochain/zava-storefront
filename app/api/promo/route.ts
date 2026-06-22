@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { cartItemSchema, computeTax, totalize } from '@/lib/cart';
+import { cartItemSchema, computeTotals } from '@/lib/cart';
 
 const BodySchema = z.object({
   cart: z.array(cartItemSchema),
@@ -19,20 +19,7 @@ export async function POST(req: NextRequest) {
 
   const { cart, percent, code, region } = parsed.data;
 
-  const subtotalCents = cart.reduce((s, it) => s + it.unitPriceCents * it.quantity, 0);
+  const totals = computeTotals(cart, { percent: percent ?? null, code: code ?? null }, region);
 
-  let discountCents = 0;
-  if (typeof percent === 'number') {
-    discountCents = Math.floor((subtotalCents * percent) / 100);
-  } else if (code) {
-    // reuse existing discount logic when a code is provided
-    const totals = totalize(cart, code, region);
-    discountCents = totals.discountCents;
-  }
-
-  const taxableCents = Math.max(0, subtotalCents - discountCents);
-  const taxCents = computeTax(taxableCents, region);
-  const totalCents = taxableCents + taxCents;
-
-  return NextResponse.json({ subtotalCents, discountCents, taxCents, totalCents });
+  return NextResponse.json(totals);
 }

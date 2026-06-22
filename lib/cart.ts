@@ -63,3 +63,31 @@ export function totalize(cart: CartItem[], discountCode: string | null, region: 
     totalCents: taxableCents + taxCents,
   };
 }
+
+export function computeTotals(
+  cart: CartItem[],
+  options: { percent?: number | null; code?: string | null } = {},
+  region = 'GB'
+): CartTotals {
+  const subtotalCents = cart.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+
+  let discountCents = 0;
+  if (typeof options.percent === 'number') {
+    if (!Number.isFinite(options.percent) || options.percent < 0 || options.percent > 100) {
+      throw new Error('percent must be a number between 0 and 100');
+    }
+    discountCents = Math.floor((subtotalCents * options.percent) / 100);
+  } else {
+    discountCents = applyDiscount(subtotalCents, options.code ?? null);
+  }
+
+  const taxableCents = Math.max(0, subtotalCents - discountCents);
+  const taxCents = computeTax(taxableCents, region);
+
+  return {
+    subtotalCents,
+    discountCents,
+    taxCents,
+    totalCents: taxableCents + taxCents,
+  };
+}
